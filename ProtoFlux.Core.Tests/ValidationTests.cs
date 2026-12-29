@@ -312,7 +312,7 @@ namespace ProtoFlux.Core.Tests
         }
 
         [TestMethod]
-        public void ContinuationSyncContinuationAsyncFlow()
+        public void ContinuationContinuationAsyncFlow()
         {
             var group = new NodeGroup("Group");
             var runtime = group.AddRuntime<ExecutionRuntime<ExecutionContext>>();
