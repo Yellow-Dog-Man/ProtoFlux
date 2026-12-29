@@ -310,5 +310,21 @@ namespace ProtoFlux.Core.Tests
 
             Assert.IsNull(runtime.ValidateImpulseConnections(), "This setup should be valid");
         }
+
+        [TestMethod]
+        public void ContinuationSyncContinuationAsyncFlow()
+        {
+            var group = new NodeGroup("Group");
+            var runtime = group.AddRuntime<ExecutionRuntime<ExecutionContext>>();
+
+            var for1 = runtime.AddNode<For>();
+            var for2 = runtime.AddNode<For>();
+            var delay = runtime.AddNode<DelaySecondsFloat>();
+
+            for1.LoopEnd.Target = for2;
+            for2.LoopEnd.Target = delay;
+
+            Assert.IsNotNull(runtime.ValidateImpulseConnections(), "This setup should be invalid");
+        }
     }
 }
