@@ -18,7 +18,7 @@ namespace ProtoFlux.Runtimes.Execution.Nodes
         {
             var duration = GetDuration(context);
 
-            var delayTask = Task.Delay(duration);
+            var delayTask = Task.Delay(duration.CompareTo(TimeSpan.Zero) > 0? duration : TimeSpan.Zero);
 
             BeforeDelay(context);
 
