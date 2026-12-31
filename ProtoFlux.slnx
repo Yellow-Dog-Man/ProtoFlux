@@ -1,0 +1,15 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="ProtoFlux.Benchmark/ProtoFlux.Benchmark.csproj" />
+  <Project Path="ProtoFlux.Core.TestNodes/ProtoFlux.Core.TestNodes.csproj" />
+  <Project Path="ProtoFlux.Core.Tests/ProtoFlux.Core.Tests.csproj" />
+  <Project Path="ProtoFlux.Core/ProtoFlux.Core.csproj">
+    <BuildDependency Project="Weavers/Weavers.csproj" />
+  </Project>
+  <Project Path="ProtoFlux.Workbench/ProtoFlux.Workbench.csproj" />
+  <Project Path="Weavers/Weavers.csproj" />
+</Solution>

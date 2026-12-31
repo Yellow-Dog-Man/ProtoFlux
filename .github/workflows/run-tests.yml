@@ -29,7 +29,7 @@ jobs:
           dotnet-version: '11.0.x'
 
       - name: 'Run .NET tests'
-        run: dotnet test --logger trx --results-directory "TestResults"
+        run: dotnet test --logger trx --results-directory "TestResults" ProtoFlux.slnx
 
       - name: 'Parse test results'
         if: ${{ github.event_name != 'pull_request' }}
