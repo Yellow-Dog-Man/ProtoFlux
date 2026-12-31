@@ -2,7 +2,7 @@ name: 'Run Tests'
 
 on:
   push:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - reopened
@@ -23,16 +23,16 @@ jobs:
       - name: 'Checkout repository'
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
-      - name: 'Install .NET'
+      - name: 'Build Solutions'
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.0.1
         with:
           dotnet-version: '11.0.x'
 
       - name: 'Run .NET tests'
-        continue-on-error: true
         run: dotnet test --logger trx --results-directory "TestResults"
 
       - name: 'Parse test results'
+        if: ${{ github.event_name != 'pull_request' }}
         uses: NasAmin/trx-parser@c720607ac80bcd6124fcb482e96e0bfe159f5b2f # v0.8.1
         with:
           REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -43,34 +43,3 @@ jobs:
         with:
           name: 'test-results'
           path: 'TestResults/*.trx'
-
-  run-benchmark:
-    runs-on: ubuntu-latest
-
-    name: 'Run Benchmarks'
-
-    permissions:
-      pull-requests: write
-
-    steps:
-      - name: 'Checkout repository'
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-
-      - name: 'Install .NET'
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.0.1
-        with:
-          dotnet-version: '11.0.x'
-
-      - name: 'Build solutions'
-        run: dotnet build -c Release
-
-      - name: 'Run benchmarks'
-        working-directory: '${{ github.workspace }}/ProtoFlux.Benchmark'
-        run: dotnet run -c Release -- --exporters json
-
-      - name: 'Publish results to MR'
-        if: ${{ github.event == 'pull_request' }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MR: ${{ github.event.pull_request.number }}
-        run: gh pr comment $MR -F ${{ github.workspace }}/ProtoFlux.Benchmark/BenchmarkDotNet.Artifacts/results/ProtoFlux.Benchmark.ValidationBenchmarks-report-github.md
