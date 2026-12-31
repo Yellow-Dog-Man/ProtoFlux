@@ -23,6 +23,11 @@ namespace ProtoFlux.Runtimes.Execution.Nodes
                     throw new ExecutionAbortedException(Runtime as IExecutionRuntime, this, LoopIteration.Target, true);
 
                 await LoopIteration.ExecuteAsync(context);
+
+                // The input is being re-evaluated after LoopIteration was executed.
+                // The last operation in LoopIteration could have marked the evaluation as dirty, in which case the evaluated flags weren't cleared yet.
+                // We have to explicitly clear the evaluated flags before re-evaluating the condition, otherwise we might be evaluating an outdated value!
+                ((IExecutionRuntime)Runtime).ClearEvaluationCache(context);
             }
 
             return LoopEnd.Target;

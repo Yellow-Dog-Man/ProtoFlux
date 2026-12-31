@@ -775,5 +775,56 @@ namespace ProtoFlux.Core.Tests
 
             Assert.IsTrue(triggered);
         }
+
+        // While- and AsyncWhile nodes didn't re-evaluate the latest input condition between loop iterations if the last node in the chain modified the condition.
+        // This tests specifically for this error case. If the error happens, the loop will run forever and the test will abort after 1 second.
+        // See https://github.com/Yellow-Dog-Man/Resonite-Issues/issues/256
+        [TestMethod]
+        [Timeout(1000)]
+        public void WhileLoopInputInvalidation()
+        {
+            var group = new NodeGroup("Group");
+            var runtime = group.AddRuntime<ExecutionRuntime<ExecutionContext>>();
+
+            var local = runtime.AddNode<LocalValue<int>>();
+            var one = runtime.AddValueConstant(1);
+            var two = runtime.AddValueConstant(2);
+            var greaterThan = runtime.AddNode<TestComparisonNodeInt>();
+            var add = runtime.AddNode<TestAddNodeInt>();
+            var call = runtime.AddNode<ExternalCall<ExecutionContext>>();
+            var @while = runtime.AddNode<While>();
+            var write1 = runtime.AddNode<ValueWrite<int>>();
+            var write2 = runtime.AddNode<ValueWrite<int>>();
+
+            greaterThan.A.Source = two;
+            greaterThan.B.Source = local;
+
+            call.Target.Target = @while;
+
+            @while.Condition.Source = greaterThan;
+            @while.LoopIteration.Target = write1;
+
+            write1.Value.Source = one;
+            write1.Variable.Target = local;
+            write1.OnWritten.Target = write2;
+
+            add.A.Source = local;
+            add.B.Source = one;
+
+            write2.Value.Source = add;
+            write2.Variable.Target = local;
+
+            Assert.IsNull(runtime.ValidateImpulseConnections());
+
+            runtime.Rebuild();
+            
+            var context = new ExecutionContext();
+
+            runtime.BeginStackFrame(context);
+
+            call.Execute(context);
+
+            runtime.EndStackFrame(context);
+        }
     }
 }

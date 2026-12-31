@@ -21,4 +21,18 @@ namespace ProtoFlux.Core.TestNodes
             return _a > _b;
         }
     }
+
+    public class TestComparisonNodeInt : ValueFunctionNode<ExecutionContext, bool>
+    {
+        public ValueArgument<int> A;
+        public ValueArgument<int> B;
+
+        protected override bool Compute(ExecutionContext context)
+        {
+            var _a = A.ReadValue(context);
+            var _b = B.ReadValue(context);
+
+            return _a > _b;
+        }
+    }
 }

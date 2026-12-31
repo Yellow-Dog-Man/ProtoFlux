@@ -18,6 +18,7 @@ namespace ProtoFlux.Runtimes.Execution
         void SetObject<T>(IOutput output, T value, ExecutionContext context);
         void Execute(ISyncOperation action, ExecutionContext context);
         Task ExecuteAsync(IOperation action, ExecutionContext context);
+        void ClearEvaluationCache(ExecutionContext context);
 
         bool RequiresScopeData { get; }
         int ValueStoreSize { get;  }
@@ -608,7 +609,7 @@ namespace ProtoFlux.Runtimes.Execution
 
         // This is used to optimize actions that do not perform any evaluations, so it doesn't have to reset
         // them every single time
-        public bool IsEvaluationDirty(C context)
+        public bool IsEvaluationDirty(ExecutionContext context)
         {
             if (_evaluationFlagsSize == 0)
                 return false;
@@ -626,6 +627,17 @@ namespace ProtoFlux.Runtimes.Execution
             ref var flags = ref context.Values.Access<int>(_localValueStackSize);
 
             flags |= 1;
+        }
+
+        /// <summary>
+        /// This can be used to explicitly clear the evaluated flags from the outside.
+        /// This is necessary in case a node re-evaluates its inputs multiple times (like While or AsyncWhile).
+        /// Otherwise the input might be dirty before re-evaluation without ever being actually evaluated again.
+        /// </summary>
+        public void ClearEvaluationCache(ExecutionContext context)
+        {
+            if (IsEvaluationDirty((C)context))
+                ClearEvaluatedFlags((C)context);
         }
 
         public bool IsEvaluated(IExecutionNode<C> node, ExecutionContext context)
