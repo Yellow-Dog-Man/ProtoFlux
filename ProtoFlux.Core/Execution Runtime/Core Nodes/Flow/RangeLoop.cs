@@ -35,7 +35,7 @@ namespace ProtoFlux.Runtimes.Execution.Nodes
 
             if(_stepSize > 0)
             {
-                var current = _start;
+                var current = (long)_start;
 
                 if (_start > _end)
                 {
@@ -45,7 +45,7 @@ namespace ProtoFlux.Runtimes.Execution.Nodes
                         if (context.AbortExecution)
                             throw new ExecutionAbortedException(Runtime as IExecutionRuntime, this, LoopIteration.Target, false);
 
-                        Current.Write(current, context);
+                        Current.Write((int)current, context);
                         LoopIteration.Execute(context);
 
                         current -= _stepSize;
@@ -58,7 +58,7 @@ namespace ProtoFlux.Runtimes.Execution.Nodes
                         if (context.AbortExecution)
                             throw new ExecutionAbortedException(Runtime as IExecutionRuntime, this, LoopIteration.Target, false);
 
-                        Current.Write(current, context);
+                        Current.Write((int)current, context);
                         LoopIteration.Execute(context);
 
                         current += _stepSize;
