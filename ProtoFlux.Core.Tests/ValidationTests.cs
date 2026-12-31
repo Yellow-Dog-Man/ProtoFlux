@@ -161,6 +161,62 @@ namespace ProtoFlux.Core.Tests
             Assert.IsNotNull(group.ValidateImpulseConnections());
         }
 
+        // Connecting nodes with multiple cyclic paths can cause an infinite loop/recursion that causes a freeze.
+        // See https://github.com/Yellow-Dog-Man/Resonite-Issues/issues/2750
+        [TestMethod]
+        public void ImpulseLoopWithForAndTwoConnections()
+        {
+            var group = new NodeGroup("Group");
+            var runtime = group.AddRuntime<ExecutionRuntime<ExecutionContext>>();
+
+            var forNode = runtime.AddNode<For>();
+
+            Assert.IsNull(group.ValidateImpulseConnections());
+
+            forNode.LoopEnd.Target = forNode;
+            forNode.LoopIteration.Target = forNode;
+
+            //runtime.Rebuild(); //would freeze
+            Assert.IsNotNull(group.ValidateImpulseConnections());
+        }
+
+        // For some node groups, the impulse validation could take a *very* long time.
+        // This test is a bit of a stress test to see if the performance can be improved.
+        // See https://github.com/Yellow-Dog-Man/Resonite-Issues/issues/1467
+        [TestMethod]
+        [Timeout(5000)]
+        public void ImpulseValidationPerformance()
+        {
+            var group = new NodeGroup("Group");
+            var runtime = group.AddRuntime<ExecutionRuntime<ExecutionContext>>();
+
+            var multiplexers = new[] {
+                runtime.AddNode<ImpulseMultiplexer>(),
+                runtime.AddNode<ImpulseMultiplexer>(),
+                runtime.AddNode<ImpulseMultiplexer>(),
+                runtime.AddNode<ImpulseMultiplexer>(),
+                runtime.AddNode<ImpulseMultiplexer>(),
+                runtime.AddNode<ImpulseMultiplexer>(),
+                runtime.AddNode<ImpulseMultiplexer>(),
+                runtime.AddNode<ImpulseMultiplexer>(),
+                runtime.AddNode<ImpulseMultiplexer>(),
+                runtime.AddNode<ImpulseMultiplexer>(),
+            };
+
+            for (int i = 1; i < multiplexers.Length; i++)
+            {
+                var previous = multiplexers[i - 1];
+                var current = multiplexers[i];
+
+                for (int j = 0; j < 8; j++)
+                {
+                    previous.Impulses.AddImpulse(current);
+                }
+            }
+
+            Assert.IsNull(runtime.ValidateImpulseConnections(), "This setup should be valid");
+        }
+
         [TestMethod]
         public void SyncToAsyncContinuation()
         {

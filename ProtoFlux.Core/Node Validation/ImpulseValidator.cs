@@ -587,27 +587,6 @@ namespace ProtoFlux.Core
                 // We must add a dummy key, otherwise the recursive removal will think that it's already been reached
                 RemoveReachableSources(target, sources);
             }
-
-            if(sources.Count > 0)
-            {
-                // Remove all operations that can be reached out from the remaining operations that are
-                // targetted from a non-continuation (e.g. a call)
-                var remainingSources = sources.ToList();
-                var walkedNodes = new HashSet<Node>();
-
-                foreach(var source in remainingSources)
-                {
-                    if (!sources.Contains(source))
-                        continue;
-
-                    if (source.node.GetImpulseType(source.impulseIndex) == ImpulseType.Continuation)
-                        continue;
-
-                    var target = source.node.GetImpulseTarget(source.impulseIndex);
-
-                    RemoveReachableSources(target, sources, walkedNodes);
-                }
-            }
         }
 
         static void RemoveReachableSources(IOperation operation, HashSet<ImpulseSource> sources, HashSet<Node> walkedNodes = null)
@@ -763,7 +742,8 @@ namespace ProtoFlux.Core
                 var context = new ImpulseFlowContext();
 
                 context.isContinuation = type == ImpulseType.Continuation;
-                context.isAsync = isAsync;
+                // Continuations are assumed to be triggered as async to avoid false positives.
+                context.isAsync = isAsync || context.isContinuation;
                 context.allWalkedOperations = new HashSet<IOperation>();
                 context.continuationLoopOperations = new HashSet<IOperation>();
 
