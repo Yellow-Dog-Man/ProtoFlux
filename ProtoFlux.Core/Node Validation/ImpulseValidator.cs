@@ -1,8 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using EnumsNET;
 
 namespace ProtoFlux.Core
@@ -31,13 +28,26 @@ namespace ProtoFlux.Core
     {
         public bool isAsync;
         public bool isContinuation;
-        public HashSet<IOperation> allWalkedOperations;
         public HashSet<IOperation> continuationLoopOperations;
+        public HashSet<(bool, bool, IOperation)> alreadyVisitedSituations;
+
+        public ImpulseFlowContext(bool isAsync, bool isContinuation)
+        {
+            this.isAsync = isAsync;
+            this.isContinuation = isContinuation;
+            this.continuationLoopOperations = new HashSet<IOperation>();
+            this.alreadyVisitedSituations = new HashSet<(bool, bool, IOperation)>();
+        }
 
         public void ClearContinuation()
         {
             isContinuation = false;
             continuationLoopOperations = new HashSet<IOperation>();
+        }
+
+        public bool Visit(IOperation operation)
+        {
+            return alreadyVisitedSituations.Add((isAsync, isContinuation, operation));
         }
     }
 
@@ -242,12 +252,7 @@ namespace ProtoFlux.Core
             if (node.GetImpulseType(impulseIndex) != ImpulseType.Continuation)
                 return false;
 
-            var context = new ImpulseFlowContext();
-
-            context.isAsync = true;
-            context.isContinuation = true;
-            context.allWalkedOperations = new HashSet<IOperation>();
-            context.continuationLoopOperations = new HashSet<IOperation>();
+            var context = new ImpulseFlowContext(isAsync: true, isContinuation: true);
 
             context.continuationLoopOperations.Add(target);
 
@@ -442,6 +447,13 @@ namespace ProtoFlux.Core
         /// <returns></returns>
         public static ImpulseValidationError ValidateImpulseFlow(this IOperation targettedOperation, ImpulseFlowContext context)
         {
+            if (!context.Visit(targettedOperation))
+            {
+                //The operation has already been visited or is still being visited with the same kind of context. -> skip check
+                //How does this _not_ break the cycle detection? The caller is checking for cycles before 
+                return null;
+            }
+            
             var node = targettedOperation.OwnerNode;
 
             // Check first, in case the targetting is directly from impulse import and do not validate the node further
@@ -489,7 +501,6 @@ namespace ProtoFlux.Core
 
                 ImpulseFlowError GenerateError(string reason) => new ImpulseFlowError(node, i, target, context, reason);
 
-                bool isAlreadyWalked = !context.allWalkedOperations.Add(target);
                 bool continuationTracked = true;
 
                 try
@@ -532,20 +543,14 @@ namespace ProtoFlux.Core
                             nextContext.isAsync = true;
                     }
 
-                    // Test recursively, but only if it hasn't been walked yet
-                    if (!isAlreadyWalked)
-                    {
-                        var result = ValidateImpulseFlow(target, nextContext);
+                    // Test recursively
+                    var result = ValidateImpulseFlow(target, nextContext);
 
-                        if (result != null)
-                            return result;
-                    }
+                    if (result != null)
+                        return result;
                 }
                 finally
                 {
-                    if (!isAlreadyWalked)
-                        context.allWalkedOperations.Remove(target);
-
                     if(continuationTracked)
                         context.continuationLoopOperations.Remove(target);
                 }
@@ -586,27 +591,6 @@ namespace ProtoFlux.Core
 
                 // We must add a dummy key, otherwise the recursive removal will think that it's already been reached
                 RemoveReachableSources(target, sources);
-            }
-
-            if(sources.Count > 0)
-            {
-                // Remove all operations that can be reached out from the remaining operations that are
-                // targetted from a non-continuation (e.g. a call)
-                var remainingSources = sources.ToList();
-                var walkedNodes = new HashSet<Node>();
-
-                foreach(var source in remainingSources)
-                {
-                    if (!sources.Contains(source))
-                        continue;
-
-                    if (source.node.GetImpulseType(source.impulseIndex) == ImpulseType.Continuation)
-                        continue;
-
-                    var target = source.node.GetImpulseTarget(source.impulseIndex);
-
-                    RemoveReachableSources(target, sources, walkedNodes);
-                }
             }
         }
 
@@ -731,12 +715,7 @@ namespace ProtoFlux.Core
 
                 var isAsync = runtime.IsImpulseImportAsync(i);
 
-                var context = new ImpulseFlowContext();
-
-                context.isContinuation = true;
-                context.isAsync = isAsync;
-                context.allWalkedOperations = new HashSet<IOperation>();
-                context.continuationLoopOperations = new HashSet<IOperation>();
+                var context = new ImpulseFlowContext(isAsync: isAsync, isContinuation: true);
 
                 context.continuationLoopOperations.Add(target);
 
@@ -759,13 +738,10 @@ namespace ProtoFlux.Core
                 var target = source.node.GetImpulseTarget(source.impulseIndex);
 
                 var isAsync = type == ImpulseType.AsyncCall || type == ImpulseType.AsyncResumption;
+                var isContinuation = type == ImpulseType.Continuation;
 
-                var context = new ImpulseFlowContext();
-
-                context.isContinuation = type == ImpulseType.Continuation;
-                context.isAsync = isAsync;
-                context.allWalkedOperations = new HashSet<IOperation>();
-                context.continuationLoopOperations = new HashSet<IOperation>();
+                // Continuations are assumed to be triggered as async to avoid false positives.
+                var context = new ImpulseFlowContext(isAsync: isAsync || isContinuation, isContinuation: isContinuation);
 
                 context.continuationLoopOperations.Add(target);
 
@@ -774,7 +750,7 @@ namespace ProtoFlux.Core
                 if (result is ImpulseFlowError flowError)
                     flowError.SetOriginInfo(target, isAsync, true);
 
-                if(result != null)
+                if (result != null)
                     return result;
             }
 
