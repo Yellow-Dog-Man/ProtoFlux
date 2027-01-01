@@ -637,13 +637,22 @@ namespace ProtoFlux.Runtimes.Execution
             return (flags & (1 << bitIndex)) != 0;
         }
 
-        public void MarkEvaluated(IExecutionNode<C> node, ExecutionContext context)
+        /// <summary>
+        /// Marks the given node as evaluated
+        /// </summary>
+        /// <param name="node">to be marked</param>
+        /// <param name="context">context the node should be marked in</param>
+        /// <returns>true, if the node was not marked as evaluated before</returns>
+        public bool MarkEvaluated(IExecutionNode<C> node, ExecutionContext context)
         {
             GetEvaluationIndex(node, out var pos, out var bitIndex);
 
             ref var flags = ref context.Values.Access<int>(pos);
+            var oldFlags = flags;
 
             flags |= (1 << bitIndex);
+
+            return (oldFlags & (1 << bitIndex)) == 0;
         }
 
         public void EnsureEvaluated(IOutput output, C context)

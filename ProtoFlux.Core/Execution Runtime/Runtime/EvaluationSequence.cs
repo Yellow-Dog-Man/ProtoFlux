@@ -378,10 +378,10 @@ namespace ProtoFlux.Runtimes.Execution
             {
                 // already been evaluated, result is stored, so nothing more to do
                 // TODO!!! Is this actually correct? There can be multiple nodes and some of them might be evaluated, while others not
-                if (Runtime.IsEvaluated(firstNode, context))
+                if (!Runtime.MarkEvaluated(firstNode, context))
                     return;
 
-                Runtime.MarkEvaluated(firstNode, context);
+           
             }
 
             // Evaluate all the nodes in the sequence
