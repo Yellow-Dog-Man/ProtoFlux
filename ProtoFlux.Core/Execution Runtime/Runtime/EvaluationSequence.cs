@@ -218,6 +218,10 @@ namespace ProtoFlux.Runtimes.Execution
                         isLocalNode = true;
                     else
                     {
+                        // Double-evaluation of the same sequence would be wasteful as the results are statically stored.
+                        if (context.MarkEvaluated(node))
+                            return false;
+
                         evaluationSequence.Add(new EvaluationAction<C>(new EvaluateSequence<C>(sequence), null, 0, 0));
                         return false;
                     }
