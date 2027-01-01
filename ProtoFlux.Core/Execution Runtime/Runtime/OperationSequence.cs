@@ -7,15 +7,44 @@ using ProtoFlux.Core;
 
 namespace ProtoFlux.Runtimes.Execution
 {
+    /// <summary>
+    /// represents a series of actions that can be run without branching (except stopping early)
+    /// </summary>
+    /// <typeparam name="C">expected context type during execution</typeparam>
     internal interface IOperationSequence<C>
         where C : ExecutionContext
     {
         ExecutionRuntime<C> Runtime { get; }
+
+        /// <summary>
+        /// true if this sequence has to be called asynchronously via <see cref="ExecuteAsync(C)"/>, false for sync execution via <see cref="ExecuteSync(C)"/>
+        /// </summary>
         bool IsAsync { get; }
+
+        /// <summary>
+        /// number of steps in this sequence
+        /// </summary>
         int SequenceSteps { get; }
+
+        /// <summary>
+        /// builds the steps triggered from the configured origin
+        /// </summary>
         void Build();
 
+        /// <summary>
+        /// synchronously runs the sequence (fails if <see cref="IsAsync"/> is true)
+        /// </summary>
+        /// <param name="context">to run the steps with</param>
+        /// <returns>the next operation to run (i.e. which branch of an if)</returns>
+        /// <exception cref="InvalidOperationException"/>
         IOperation ExecuteSync(C context);
+
+        /// <summary>
+        /// asynchronously runs the sequence (fails if <see cref="IsAsync"/> is false)
+        /// </summary>
+        /// <param name="context">to run the steps with</param>
+        /// <returns>the next operation to run (i.e. which branch of an if)</returns>
+        /// <exception cref="InvalidOperationException"/>
         Task<IOperation> ExecuteAsync(C context);
 
     }
