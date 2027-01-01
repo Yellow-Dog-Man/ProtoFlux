@@ -1,9 +1,8 @@
+﻿using ProtoFlux.Core;
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
-using ProtoFlux.Core;
 
 namespace ProtoFlux.Runtimes.Execution
 {
@@ -66,12 +65,6 @@ namespace ProtoFlux.Runtimes.Execution
         {
             foreach (var node in rootNodes)
             {
-                if (isRoot)
-                {
-                    if (context.MarkNodeEvaluated(node, this, false))
-                        continue;
-                }
-
                 AnalyzeRecursive(node, context);
             }
         }
@@ -80,6 +73,11 @@ namespace ProtoFlux.Runtimes.Execution
         {
             if (!node.CanBeEvaluated)
                 return;
+
+            if (context.MarkNodeEvaluated(node, this))
+            {
+                return;
+            }
 
             for (int i = 0; i < node.InputCount; i++)
             {
@@ -92,7 +90,8 @@ namespace ProtoFlux.Runtimes.Execution
 
                 var isConditional = node.IsInputConditional(i);
 
-                if (context.MarkNodeEvaluated(sourceNode, this, isConditional) || isConditional)
+                //Conditional evaluation does not need to be woven into other sequences. -> not counted, analyzed on its own
+                if (isConditional)
                     continue;
 
                 AnalyzeRecursive(sourceNode, context);
