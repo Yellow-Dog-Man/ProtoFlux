@@ -12,7 +12,7 @@ namespace ProtoFlux.Runtimes.Execution.Nodes
         public ValueArgument<T> A;
         public ValueArgument<T> B;
 
-        protected override bool Compute(ExecutionContext context) => !EqualityComparer<T>.Default.Equals(A.ReadValue(context), B.ReadValue(context));
+        protected override bool Compute(ExecutionContext context) => !NanComparer<T>.Default.Equals(A.ReadValue(context), B.ReadValue(context));
     }
 
     [NodeCategory("Operators")]
