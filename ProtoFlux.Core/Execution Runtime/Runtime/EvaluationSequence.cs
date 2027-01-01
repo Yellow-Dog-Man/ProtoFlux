@@ -2,26 +2,56 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
 using ProtoFlux.Core;
 
 namespace ProtoFlux.Runtimes.Execution
 {
+    /// <summary>
+    /// a series of steps taken to evaluate the values of a given set of nodes.
+    /// </summary>
+    /// <typeparam name="C"></typeparam>
     internal class EvaluationSequence<C>
         where C : ExecutionContext
     {
         public ExecutionRuntime<C> Runtime { get; private set; }
 
+        /// <summary>
+        /// true marks evaluation sequences used for data exports which MUST output to the stack
+        /// </summary>
         bool isRoot;
+        /// <summary>
+        /// nodes intended to be evaluated with this evaluation sequence, other nodes are a side-effect to this goal
+        /// </summary>
         HashSet<IExecutionNode<C>> rootNodes = new HashSet<IExecutionNode<C>>();
+        /// <summary>
+        /// the node used to check the evaluation state within an execution context
+        /// </summary>
         IExecutionNode<C> firstNode;
+        /// <summary>
+        /// used for 
+        /// </summary>
         List<IOutput> outputs;
 
+        /// <summary>
+        /// identifier used to name an evaluation sequence in debug output
+        /// </summary>
         public int Index { get; private set; }
+        /// <summary>
+        /// true to indicate that the outputs of this evaluation sequence are exported as "locals" instead of the top of the stack
+        /// (requirement for shared evaluation sequences)
+        /// </summary>
         public bool IsLocal { get; private set; }
 
+        /// <summary>
+        /// steps required to evaluate all <see cref="rootNodes"/>
+        /// </summary>
         List<EvaluationAction<C>> evaluationSequence = new List<EvaluationAction<C>>();
 
+        /// <summary>
+        /// prepares a sequence for a list of data exports
+        /// </summary>
+        /// <param name="runtime"></param>
+        /// <param name="outputs">list of outputs to be exported</param>
         public EvaluationSequence(ExecutionRuntime<C> runtime, List<IOutput> outputs)
         {
             this.Runtime = runtime;
@@ -44,6 +74,12 @@ namespace ProtoFlux.Runtimes.Execution
             }
         }
 
+        /// <summary>
+        /// prepares a the evaluation of a single node
+        /// </summary>
+        /// <param name="runtime"></param>
+        /// <param name="node">to be evaluated</param>
+        /// <param name="index">should be unique to the runtime (used in debug output)</param>
         public EvaluationSequence(ExecutionRuntime<C> runtime, IExecutionNode<C> node, int index)
         {
             this.Runtime = runtime;
@@ -57,11 +93,18 @@ namespace ProtoFlux.Runtimes.Execution
                 MarkLocal();
         }
 
+        /// <summary>
+        /// marks an evaluation sequence to have reusable outputs which are written as locals (instead to the top of the stack)
+        /// </summary>
         internal void MarkLocal()
         {
             IsLocal = true;
         }
 
+        /// <summary>
+        /// discovers all unconditional evaluation dependencies
+        /// </summary>
+        /// <param name="context">to mark visited nodes and to automatically split off shared evaluation sequences</param>
         internal void Analyze(EvaluationAnalysisContext<C> context)
         {
             foreach (var node in rootNodes)
@@ -76,6 +119,11 @@ namespace ProtoFlux.Runtimes.Execution
             }
         }
 
+        /// <summary>
+        /// recursive step to discover evaluation dependencies, no recursion on conditional inputs
+        /// </summary>
+        /// <param name="node">to visit</param>
+        /// <param name="context">to mark visited nodes and to automatically split off shared evaluation sequences</param>
         void AnalyzeRecursive(IExecutionNode<C> node, EvaluationAnalysisContext<C> context)
         {
             if (!node.CanBeEvaluated)
@@ -99,7 +147,10 @@ namespace ProtoFlux.Runtimes.Execution
             }
         }
 
-        // Build the evaluation sequence
+        /// <summary>
+        /// Build the evaluation sequence
+        /// </summary>
+        /// <param name="context">to remember which nodes were already evaluated, should be cleared with <see cref="EvaluationBuildContext{C}.ClearEvaluated"/> before use</param>
         internal void Build(EvaluationBuildContext<C> context)
         {
             // Recursively walk the nodes
@@ -140,6 +191,12 @@ namespace ProtoFlux.Runtimes.Execution
             }
         }
 
+        /// <summary>
+        /// recursively builds the node evaluation including its dependencies
+        /// </summary>
+        /// <param name="node">to be evaluated in this step</param>
+        /// <param name="context">to remember which nodes were already evaluated</param>
+        /// <returns>true if the node pushes to the stack, false if it outputs a local value</returns>
         bool BuildRecursive(IExecutionNode<C> node, EvaluationBuildContext<C> context)
         {
             if (!node.CanBeEvaluated)
@@ -334,6 +391,13 @@ namespace ProtoFlux.Runtimes.Execution
             return !isLocalNode;
         }
 
+        /// <summary>
+        /// evaluates this sequence and reads an output value
+        /// </summary>
+        /// <typeparam name="T">expected value type</typeparam>
+        /// <param name="output">to read the value from</param>
+        /// <param name="context">to run the evaluation in</param>
+        /// <returns>the computed value</returns>
         internal T EvaluateValue<T>(IOutput output, C context)
             where T : unmanaged
         {
@@ -345,6 +409,13 @@ namespace ProtoFlux.Runtimes.Execution
                 return context.Values.Pop<T>();
         }
 
+        /// <summary>
+        /// evaluates this sequence and reads an output object
+        /// </summary>
+        /// <typeparam name="T">expected object type</typeparam>
+        /// <param name="output">to read the object from</param>
+        /// <param name="context">to run the evaluation in</param>
+        /// <returns>the computed object</returns>
         internal T EvaluateObject<T>(IOutput output, C context)
         {
             Evaluate(context);
@@ -355,6 +426,12 @@ namespace ProtoFlux.Runtimes.Execution
                 return context.Objects.Pop<T>();
         }
 
+        /// <summary>
+        /// evaluates this sequence and pushes the result on the stack
+        /// </summary>
+        /// <typeparam name="T">expected value type</typeparam>
+        /// <param name="output">to read the value from</param>
+        /// <param name="context">to run the evaluation in</param>
         internal void EvaluateValueToStack<T>(IOutput output, C context)
             where T : unmanaged
         {
@@ -364,6 +441,12 @@ namespace ProtoFlux.Runtimes.Execution
                 context.Values.Push(context.Values.Read<T>(Runtime.GetLocalValueMapping(output)));
         }
 
+        /// <summary>
+        /// evaluates this sequence and pushes the result on the stack
+        /// </summary>
+        /// <typeparam name="T">expected object type</typeparam>
+        /// <param name="output">to read the object from</param>
+        /// <param name="context">to run the evaluation in</param>
         internal void EvaluateObjectToStack<T>(IOutput output, C context)
         {
             Evaluate(context);
@@ -372,6 +455,10 @@ namespace ProtoFlux.Runtimes.Execution
                 context.Objects.Push(context.Objects.Read<T>(Runtime.GetLocalValueMapping(output)));
         }
 
+        /// <summary>
+        /// evaluates this sequence and leaves the outputs on the stack (if applicable)
+        /// </summary>
+        /// <param name="context">to run the evaluation in</param>
         internal void Evaluate(C context)
         {
             if (IsLocal && !isRoot)
@@ -392,6 +479,11 @@ namespace ProtoFlux.Runtimes.Execution
             }
         }
 
+        /// <summary>
+        /// recursively composes a debug string with the structure of all steps needed to compute this sequence
+        /// </summary>
+        /// <param name="prefix">used for every line</param>
+        /// <returns></returns>
         public string ToDebugString(string prefix = "")
         {
             var str = new StringBuilder();

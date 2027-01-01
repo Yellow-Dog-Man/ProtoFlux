@@ -1,15 +1,19 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
-namespace ProtoFlux.Runtimes.Execution
+﻿namespace ProtoFlux.Runtimes.Execution
 {
+    /// <summary>
+    /// a single step within an <see cref="EvaluateSequence{C}"/>
+    /// </summary>
+    /// <typeparam name="C">expected execution context type</typeparam>
     internal readonly struct EvaluationAction<C>
         where C : ExecutionContext
     {
+        /// <summary>
+        /// action to be run
+        /// </summary>
         public readonly IExecutionNode<C> node;
+        /// <summary>
+        /// auxiliary information about how the stack is used when running the action
+        /// </summary>
         public readonly ExecutionContext.StackLayout stackLayout;
 
         public EvaluationAction(IExecutionNode<C> node, short[] stackLayout, short valueSize, short objectSize)
