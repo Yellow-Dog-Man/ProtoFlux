@@ -1,12 +1,8 @@
-﻿using System;
+﻿using ProtoFlux.Core;
+using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Linq;
-using System.Runtime.InteropServices;
-using System.Text;
 using System.Threading.Tasks;
-using System.Xml.Linq;
-using ProtoFlux.Core;
 
 namespace ProtoFlux.Runtimes.Execution
 {
@@ -485,16 +481,16 @@ namespace ProtoFlux.Runtimes.Execution
             
             // Build evaluation roots for exports
             _exportsEvaluationSequence = new EvaluationSequence<C>(this, DataExports.ToList());
-            analysisContext.BeginSequence(_exportsEvaluationSequence);
-            _exportsEvaluationSequence.Analyze(analysisContext);
+            analysisContext.AddSequence(_exportsEvaluationSequence);
 
             var sequenceList = evaluationSequences.Values.ToList();
 
             foreach(var sequence in sequenceList)
             {
-                if(analysisContext.BeginSequence(sequence))
-                    sequence.Analyze(analysisContext);
+                analysisContext.AddSequence(sequence);
             }
+
+            analysisContext.RunAnalysis();
 
             foreach (var node in analysisContext.LocalNodes)
                 MapLocalNode(node);
