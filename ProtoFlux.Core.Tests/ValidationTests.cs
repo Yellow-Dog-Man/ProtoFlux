@@ -161,6 +161,25 @@ namespace ProtoFlux.Core.Tests
             Assert.IsNotNull(group.ValidateImpulseConnections());
         }
 
+        // Connecting nodes with multiple cyclic paths can cause an infinite loop/recursion that causes a freeze.
+        // See https://github.com/Yellow-Dog-Man/Resonite-Issues/issues/2750
+        [TestMethod]
+        public void ImpulseLoopWithForAndTwoConnections()
+        {
+            var group = new NodeGroup("Group");
+            var runtime = group.AddRuntime<ExecutionRuntime<ExecutionContext>>();
+
+            var forNode = runtime.AddNode<For>();
+
+            Assert.IsNull(group.ValidateImpulseConnections());
+
+            forNode.LoopEnd.Target = forNode;
+            forNode.LoopIteration.Target = forNode;
+
+            //runtime.Rebuild(); //would freeze
+            Assert.IsNotNull(group.ValidateImpulseConnections());
+        }
+
         [TestMethod]
         public void SyncToAsyncContinuation()
         {
